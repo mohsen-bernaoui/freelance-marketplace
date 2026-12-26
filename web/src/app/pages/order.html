@@ -1,0 +1,175 @@
+<p><a routerLink="/orders">← All orders</a></p>
+@if (resource.isLoading() && !order()) {
+  <mat-progress-bar mode="indeterminate" aria-label="Loading the order" />
+}
+@if (resource.error(); as error) {
+  <app-load-error title="Could not load this order" [error]="error" (retry)="resource.reload()" />
+}
+@if (order(); as order) {
+  <h1 tabindex="-1">{{ order.listingTitle }}</h1>
+  <div class="split">
+    <div class="stack">
+      <section class="card next" aria-label="Status">
+        <p>
+          <span class="tag">{{ status[order.status] }}</span>
+        </p>
+        <p class="what" role="status">{{ next() }}</p>
+
+        @if (order.actions.includes('PAY') || order.status === 'AWAITING_PAYMENT') {
+          @if (order.buyerId === auth.id) {
+            <app-pay [amount]="order.priceCents" [busy]="pay.busy()" (pay)="payNow($event)" />
+          }
+        }
+        @if (pay.problem()) {
+          <p class="problem-text" role="alert">{{ pay.problem() }}</p>
+        }
+
+        @if (asking(); as action) {
+          <form (submit)="$event.preventDefault(); perform(action)">
+            @if (moves[action].note; as label) {
+              <mat-form-field class="field-full">
+                <mat-label>{{ label }}</mat-label>
+                <textarea matInput rows="3" maxlength="2000" [formControl]="note"></textarea>
+                <mat-error>Add a short note.</mat-error>
+              </mat-form-field>
+            }
+            <div class="bar">
+              <button matButton="filled" type="submit" [disabled]="act.busy()">
+                {{ moves[action].confirm ?? moves[action].label }}
+              </button>
+              <button matButton type="button" (click)="asking.set(null)">Go back</button>
+            </div>
+          </form>
+        } @else {
+          <div class="bar">
+            @for (action of order.actions; track action) {
+              @if (action !== 'PAY') {
+                <button
+                  [matButton]="moves[action].quiet ? 'outlined' : 'filled'"
+                  type="button"
+                  [disabled]="act.busy()"
+                  (click)="choose(action)"
+                >
+                  {{ moves[action].label }}
+                </button>
+              }
+            }
+          </div>
+        }
+        @if (act.problem()) {
+          <p class="problem-text" role="alert">{{ act.problem() }}</p>
+        }
+      </section>
+
+      <section class="card" aria-labelledby="brief">
+        <h2 id="brief">Brief</h2>
+        <p class="prose">{{ order.brief }}</p>
+      </section>
+
+      @if (order.status === 'COMPLETED') {
+        <section class="card" aria-labelledby="review">
+          <h2 id="review">Review</h2>
+          @if (review(); as mine) {
+            <app-rating [value]="mine.rating" />
+            <p class="prose">{{ mine.comment }}</p>
+          } @else if (review() === null && order.buyerId === auth.id) {
+            <form [formGroup]="reviewForm" (submit)="sendReview($event)">
+              <mat-form-field class="field-full">
+                <mat-label>Rating</mat-label>
+                <mat-select formControlName="rating">
+                  @for (value of [5, 4, 3, 2, 1]; track value) {
+                    <mat-option [value]="value"
+                      >{{ value }} {{ value === 1 ? 'star' : 'stars' }}</mat-option
+                    >
+                  }
+                </mat-select>
+              </mat-form-field>
+              <mat-form-field class="field-full">
+                <mat-label>How did it go?</mat-label>
+                <textarea matInput rows="3" maxlength="1000" formControlName="comment"></textarea>
+                <mat-error>Write a sentence about the work.</mat-error>
+              </mat-form-field>
+              @if (rate.problem()) {
+                <p class="problem-text" role="alert">{{ rate.problem() }}</p>
+              }
+              <button matButton="filled" type="submit" [disabled]="rate.busy()">
+                Publish review
+              </button>
+            </form>
+          } @else if (review() === null) {
+            <p class="muted">The buyer has not reviewed this order yet.</p>
+          }
+        </section>
+      }
+    </div>
+
+    <aside class="stack" aria-label="Order details">
+      <dl class="card">
+        <dt>Price</dt>
+        <dd class="price">{{ money(order.priceCents) }}</dd>
+        <dt>Buyer</dt>
+        <dd>{{ order.buyerName }}</dd>
+        <dt>Seller</dt>
+        <dd>{{ order.sellerName }}</dd>
+        <dt>Delivery</dt>
+        <dd>
+          @if (order.dueAt) {
+            Due {{ order.dueAt | date: 'mediumDate' }}
+          } @else {
+            {{ order.deliveryDays }} {{ order.deliveryDays === 1 ? 'day' : 'days' }} after acceptance
+          }
+        </dd>
+      </dl>
+
+      <section class="card" aria-labelledby="history">
+        <h2 id="history">History</h2>
+        <ol class="timeline">
+          @for (event of order.events; track $index) {
+            <li>
+              <strong>{{ status[event.status] }}</strong>
+              <span class="muted">{{ event.actor }}, {{ event.at | date: 'MMM d, HH:mm' }}</span>
+              @if (event.note) {
+                <p class="prose">{{ event.note }}</p>
+              }
+            </li>
+          }
+        </ol>
+      </section>
+
+      @if (order.buyerId === auth.id || order.sellerId === auth.id) {
+        <section class="card" aria-labelledby="help">
+          <h2 id="help">Something wrong?</h2>
+          @if (complaintSent()) {
+            <p role="status">Sent. Follow it under <a routerLink="/complaints">Complaints</a>.</p>
+          } @else if (!complaintOpen()) {
+            <button matButton="outlined" type="button" (click)="complaintOpen.set(true)">
+              File a complaint
+            </button>
+          } @else {
+            <form [formGroup]="complaintForm" (submit)="sendComplaint($event)">
+              <mat-form-field class="field-full">
+                <mat-label>Subject</mat-label>
+                <input matInput maxlength="100" formControlName="subject" />
+                <mat-error>Add a subject.</mat-error>
+              </mat-form-field>
+              <mat-form-field class="field-full">
+                <mat-label>What happened?</mat-label>
+                <textarea matInput rows="4" maxlength="2000" formControlName="description"></textarea>
+                <mat-error>Describe the problem.</mat-error>
+              </mat-form-field>
+              @if (complain.problem()) {
+                <p class="problem-text" role="alert">{{ complain.problem() }}</p>
+              }
+              <div class="bar">
+                <button matButton="filled" type="submit" [disabled]="complain.busy()">
+                  Send complaint
+                </button>
+                <button matButton type="button" (click)="complaintOpen.set(false)">Go back</button>
+              </div>
+            </form>
+          }
+        </section>
+      }
+    </aside>
+  </div>
+}

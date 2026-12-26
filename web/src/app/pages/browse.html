@@ -1,0 +1,107 @@
+@if (!auth.signedIn) {
+  <section class="hero">
+    <h1 tabindex="-1">Skilled help, at a price you see first.</h1>
+    <p class="lead">
+      Pick a service, pay when you order, and follow it from brief to delivery. Freelancers list what
+      they do and keep every order in one place.
+    </p>
+    @if (auth.available()) {
+      <h2>Try the demo</h2>
+      <p class="muted">Choose a side. The password for every demo account is <code>demo</code>.</p>
+      <ul class="grid demo">
+        @for (account of demo; track account.user) {
+          <li class="card">
+            <h3>{{ account.role }}</h3>
+            <p>{{ account.does }}</p>
+            <button matButton="outlined" type="button" (click)="auth.signIn(account.user, '/')">
+              Sign in as {{ account.user }}
+            </button>
+          </li>
+        }
+      </ul>
+    }
+  </section>
+  <h2>Browse services</h2>
+} @else {
+  <h1 tabindex="-1">Find a service</h1>
+}
+
+<form class="filters" role="search" (submit)="$event.preventDefault()">
+  <mat-form-field class="wide">
+    <mat-label>Search</mat-label>
+    <input matInput type="search" [formControl]="text" maxlength="100" />
+  </mat-form-field>
+  <mat-form-field>
+    <mat-label>Category</mat-label>
+    <mat-select [value]="category()" (selectionChange)="go({ category: $event.value || null })">
+      <mat-option [value]="0">All categories</mat-option>
+      @for (item of categories.hasValue() ? categories.value() : []; track item.id) {
+        <mat-option [value]="item.id">{{ item.name }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+  <mat-form-field>
+    <mat-label>Sort by</mat-label>
+    <mat-select [value]="sort() || 'newest'" (selectionChange)="go({ sort: $event.value })">
+      <mat-option value="newest">Newest</mat-option>
+      <mat-option value="price_asc">Price, low to high</mat-option>
+      <mat-option value="price_desc">Price, high to low</mat-option>
+    </mat-select>
+  </mat-form-field>
+</form>
+
+@if (loading()) {
+  <mat-progress-bar mode="indeterminate" aria-label="Loading services" />
+}
+@if (error(); as failure) {
+  <app-load-error title="Could not load services" [error]="failure" (retry)="retrySearch()" />
+}
+@if (shown(); as results) {
+  <p class="muted" role="status">
+    {{ results.total }} {{ results.total === 1 ? 'service' : 'services' }}
+  </p>
+  <ul class="grid">
+    @for (item of results.items; track item.id) {
+      <li class="card listing">
+        <span class="tag">{{ categoryName().get(item.categoryId) ?? 'Service' }}</span>
+        <h3>
+          <a [routerLink]="['/listings', item.id]">{{ item.title }}</a>
+        </h3>
+        <p class="seller">
+          {{ item.sellerName }}
+          @if (item.sellerPro) {
+            <span class="tag pro">Pro</span>
+          }
+        </p>
+        <p>
+          @if (ratingOf().get(item.id); as rating) {
+            <app-rating [value]="rating.average" [count]="rating.count" />
+          } @else {
+            <span class="muted">No reviews yet</span>
+          }
+        </p>
+        <p class="foot">
+          <span class="price">{{ money(item.priceCents) }}</span>
+          <span class="muted"
+            >{{ item.deliveryDays }} {{ item.deliveryDays === 1 ? 'day' : 'days' }}</span
+          >
+        </p>
+      </li>
+    } @empty {
+      <li class="card">
+        <h3>Nothing matches</h3>
+        <p>Try a shorter search or another category.</p>
+      </li>
+    }
+  </ul>
+  @if (results.total > results.size) {
+    <mat-paginator
+      [length]="results.total"
+      [pageSize]="results.size"
+      [pageIndex]="results.page"
+      [hidePageSize]="true"
+      (page)="turn($event)"
+      aria-label="Pages of services"
+    />
+  }
+}

@@ -1,0 +1,108 @@
+<div class="bar">
+  <h1 tabindex="-1">Selling</h1>
+  <a matButton="filled" class="end" routerLink="/sell/new">New listing</a>
+</div>
+
+<dl class="totals">
+  <div class="card">
+    <dt>Earned</dt>
+    <dd>{{ money(totals().earned) }}</dd>
+  </div>
+  <div class="card">
+    <dt>On the way</dt>
+    <dd>{{ money(totals().coming) }}</dd>
+  </div>
+  <div class="card">
+    <dt>Orders to work on</dt>
+    <dd>
+      <a routerLink="/orders" [queryParams]="{ role: 'selling' }">{{ totals().toDo }}</a>
+    </dd>
+  </div>
+  <div class="card">
+    <dt>Live listings</dt>
+    <dd>{{ live() }}{{ pro() ? '' : ' of ' + limit }}</dd>
+  </div>
+</dl>
+
+<div class="split">
+  <section aria-labelledby="mine">
+    <h2 id="mine">Your listings</h2>
+    @if (listings.isLoading()) {
+      <mat-progress-bar mode="indeterminate" aria-label="Loading your listings" />
+    }
+    @if (listings.error(); as error) {
+      <app-load-error title="Could not load your listings" [error]="error" (retry)="listings.reload()" />
+    }
+    @if (change.problem()) {
+      <p class="problem-text" role="alert">{{ change.problem() }}</p>
+    }
+    <ul class="stack rows">
+      @for (listing of listings.hasValue() ? listings.value() : []; track listing.id) {
+        <li class="card">
+          <h3>
+            <a [routerLink]="['/listings', listing.id]">{{ listing.title }}</a>
+          </h3>
+          <p class="muted">
+            {{ money(listing.priceCents) }} · {{ listing.deliveryDays }}
+            {{ listing.deliveryDays === 1 ? 'day' : 'days' }}
+            @if (!listing.active) {
+              · <span class="tag">Hidden</span>
+            }
+          </p>
+          <div class="bar">
+            <a matButton="outlined" [routerLink]="['/sell', listing.id]">Edit</a>
+            <button
+              matButton
+              type="button"
+              [disabled]="change.busy()"
+              (click)="setActive(listing, !listing.active)"
+            >
+              {{ listing.active ? 'Hide' : 'Put back on sale' }}
+              <span class="visually-hidden">: {{ listing.title }}</span>
+            </button>
+          </div>
+        </li>
+      } @empty {
+        @if (listings.hasValue()) {
+          <li class="card">
+            <h3>Nothing on sale yet</h3>
+            <p>Describe one thing you do well, give it a price, and publish it.</p>
+          </li>
+        }
+      }
+    </ul>
+  </section>
+
+  <aside class="card stack" aria-labelledby="plan">
+    <h2 id="plan">{{ pro() ? 'You are Pro' : 'Go Pro' }}</h2>
+    @if (plan.hasValue() && plan.value().active) {
+      <p>Your plan runs until {{ plan.value().expiresAt | date: 'longDate' }}.</p>
+    } @else {
+      <p>Free accounts keep {{ limit }} listings live. Pro removes the limit and adds a badge.</p>
+    }
+    @if (upgrading()) {
+      <mat-radio-group
+        class="plans"
+        aria-label="Plan length"
+        [value]="chosen()"
+        (change)="chosen.set($event.value)"
+      >
+        @for (option of plans.hasValue() ? plans.value() : []; track option.plan) {
+          <mat-radio-button [value]="option.plan">
+            {{ option.months }} {{ option.months === 1 ? 'month' : 'months' }},
+            {{ money(option.priceCents) }}
+          </mat-radio-button>
+        }
+      </mat-radio-group>
+      <app-pay [amount]="price()" [busy]="buy.busy()" (pay)="upgrade($event)" />
+      <button matButton type="button" (click)="upgrading.set(false)">Not now</button>
+    } @else {
+      <button matButton="outlined" type="button" (click)="upgrading.set(true)">
+        {{ pro() ? 'Add more time' : 'See plans' }}
+      </button>
+    }
+    @if (buy.problem()) {
+      <p class="problem-text" role="alert">{{ buy.problem() }}</p>
+    }
+  </aside>
+</div>

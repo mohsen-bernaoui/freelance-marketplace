@@ -1,0 +1,67 @@
+.hero {
+  margin-bottom: 28px;
+}
+.hero h1 {
+  font-size: clamp(2.25rem, 1rem + 5vw, 4rem);
+  line-height: 1.05;
+  max-width: 16ch;
+}
+.lead {
+  max-width: 56ch;
+  font-size: 1.15rem;
+  margin-bottom: 24px;
+}
+.demo li {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+}
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+}
+.filters mat-form-field {
+  flex: 1 1 180px;
+}
+.filters mat-form-field.wide {
+  flex: 3 1 260px;
+}
+.listing {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  position: relative;
+  transition:
+    transform 160ms ease-out,
+    border-color 160ms ease-out;
+}
+.listing h3 {
+  margin-top: 12px;
+}
+.listing h3 a {
+  color: inherit;
+  text-decoration: none;
+}
+/* The whole card opens the listing; the link stays the one thing announced. */
+.listing h3 a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 16px;
+}
+@media (hover: hover) {
+  .listing:hover {
+    border-color: var(--mat-sys-primary);
+    transform: translateY(-2px);
+  }
+}
+.foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  width: 100%;
+  margin: auto 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--mat-sys-outline-variant);
+}

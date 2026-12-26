@@ -1,0 +1,27 @@
+.totals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px;
+  margin: 0 0 24px;
+}
+dt {
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-label-large);
+}
+dd {
+  margin: 4px 0 0;
+  font: 700 1.75rem 'Bricolage Grotesque Variable', system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.rows {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.bar h1,
+.rows .bar {
+  margin-bottom: 0;
+}
+.plans {
+  display: grid;
+}
