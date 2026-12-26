@@ -1,0 +1,72 @@
+spring:
+  application:
+    name: gateway
+  cloud:
+    loadbalancer:
+      cache:
+        ttl: 5s
+    gateway:
+      server:
+        webflux:
+          # Only these paths are public. Each service's /internal endpoints have no route here.
+          routes:
+            - id: categories
+              uri: lb://category-service
+              predicates:
+                - Path=/api/categories,/api/categories/**
+              filters:
+                - StripPrefix=1
+            - id: listings
+              uri: lb://listing-service
+              predicates:
+                - Path=/api/listings,/api/listings/**
+              filters:
+                - StripPrefix=1
+            - id: orders
+              uri: lb://order-service
+              predicates:
+                - Path=/api/orders,/api/orders/**
+              filters:
+                - StripPrefix=1
+            - id: subscriptions
+              uri: lb://subscription-service
+              predicates:
+                - Path=/api/subscriptions,/api/subscriptions/**
+              filters:
+                - StripPrefix=1
+            - id: reviews
+              uri: lb://review-service
+              predicates:
+                - Path=/api/reviews,/api/reviews/**
+              filters:
+                - StripPrefix=1
+            - id: complaints
+              uri: lb://complaint-service
+              predicates:
+                - Path=/api/complaints,/api/complaints/**
+              filters:
+                - StripPrefix=1
+            - id: payments
+              uri: ${PAYMENT_URL:http://localhost:3000}
+              predicates:
+                - Path=/api/payments,/api/payments/**
+              filters:
+                - StripPrefix=1
+
+server:
+  port: 8080
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka/}
+    registry-fetch-interval-seconds: 5
+  instance:
+    prefer-ip-address: true
+    lease-renewal-interval-in-seconds: 5
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
