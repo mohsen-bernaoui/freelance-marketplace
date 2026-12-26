@@ -1,0 +1,23 @@
+spring:
+  application:
+    name: order-service
+  config:
+    import: classpath:common.yml
+  datasource:
+    url: ${DB_URL:jdbc:mysql://localhost:3307/orders}
+  security:
+    oauth2:
+      client:
+        registration:
+          marketplace:
+            client-id: order-service
+            client-secret: ${SERVICE_CLIENT_SECRET:local-demo-order-service}
+            authorization-grant-type: client_credentials
+        provider:
+          marketplace:
+            token-uri: ${TOKEN_URI:http://localhost:8181/realms/marketplace/protocol/openid-connect/token}
+
+marketplace:
+  auth:
+    public-get: []
+  payment-url: ${PAYMENT_URL:http://localhost:3000}
