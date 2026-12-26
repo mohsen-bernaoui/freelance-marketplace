@@ -1,0 +1,10 @@
+**/target
+**/node_modules
+web
+payment-service
+keycloak
+mysql
+demo
+e2e
+docs
+.git

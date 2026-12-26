@@ -1,0 +1,184 @@
+name: marketplace
+
+# Local demo: every password and secret here is for your own machine only.
+x-java: &java
+  depends_on:
+    mysql:
+      condition: service_healthy
+    discovery:
+      condition: service_healthy
+    keycloak:
+      condition: service_healthy
+
+x-env: &env
+  EUREKA_URL: http://discovery:8761/eureka/
+  ISSUER_URI: http://localhost:8181/realms/marketplace
+  JWK_SET_URI: http://keycloak:8080/realms/marketplace/protocol/openid-connect/certs
+  DB_PASSWORD: ${DB_PASSWORD:-marketplace}
+
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-root}
+      MYSQL_USER: marketplace
+      MYSQL_PASSWORD: ${DB_PASSWORD:-marketplace}
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./mysql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      # Over TCP: the temporary server used during first setup only listens on a socket.
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 3s
+      retries: 60
+
+  mongo:
+    image: mongo:7.0
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      retries: 30
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.4
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
+      # The address the browser uses. It is what tokens carry as their issuer.
+      KC_HOSTNAME: http://localhost:8181
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HEALTH_ENABLED: "true"
+    volumes:
+      - ./keycloak/realm.json:/opt/keycloak/data/import/realm.json:ro
+    ports:
+      - "127.0.0.1:8181:8080"
+    healthcheck:
+      # The image has no curl or wget, so ask the health endpoint over a bash socket.
+      test:
+        - CMD-SHELL
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/9000 &&
+          printf 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 &&
+          grep -q '"UP"' <&3
+      interval: 5s
+      retries: 60
+
+  discovery:
+    build: {context: ., args: {MODULE: discovery}}
+    environment:
+      HEALTH_PORT: "8761"
+    ports:
+      - "127.0.0.1:8761:8761"
+
+  gateway:
+    build: {context: ., args: {MODULE: gateway}}
+    environment:
+      EUREKA_URL: http://discovery:8761/eureka/
+      PAYMENT_URL: http://payments:3000
+    ports:
+      - "127.0.0.1:8090:8080"
+    depends_on:
+      discovery:
+        condition: service_healthy
+
+  category-service:
+    <<: *java
+    build: {context: ., args: {MODULE: category-service}}
+    environment:
+      <<: *env
+      DB_URL: jdbc:mysql://mysql:3306/categories
+
+  listing-service:
+    <<: *java
+    build: {context: ., args: {MODULE: listing-service}}
+    environment:
+      <<: *env
+      DB_URL: jdbc:mysql://mysql:3306/listings
+
+  order-service:
+    <<: *java
+    build: {context: ., args: {MODULE: order-service}}
+    environment:
+      <<: *env
+      DB_URL: jdbc:mysql://mysql:3306/orders
+      TOKEN_URI: http://keycloak:8080/realms/marketplace/protocol/openid-connect/token
+      PAYMENT_URL: http://payments:3000
+
+  subscription-service:
+    <<: *java
+    build: {context: ., args: {MODULE: subscription-service}}
+    environment:
+      <<: *env
+      DB_URL: jdbc:mysql://mysql:3306/subscriptions
+
+  review-service:
+    <<: *java
+    build: {context: ., args: {MODULE: review-service}}
+    environment:
+      <<: *env
+      DB_URL: jdbc:mysql://mysql:3306/reviews
+
+  complaint-service:
+    <<: *java
+    build: {context: ., args: {MODULE: complaint-service}}
+    environment:
+      <<: *env
+      DB_URL: jdbc:mysql://mysql:3306/complaints
+
+  payments:
+    build: ./payment-service
+    environment:
+      MONGO_URL: mongodb://mongo:27017/payments
+      ISSUER_URI: http://localhost:8181/realms/marketplace
+      JWK_SET_URI: http://keycloak:8080/realms/marketplace/protocol/openid-connect/certs
+      TOKEN_URI: http://keycloak:8080/realms/marketplace/protocol/openid-connect/token
+      ORDER_URL: http://order-service:8080
+      SUBSCRIPTION_URL: http://subscription-service:8080
+      # Optional. With a Stripe test key the same screens charge through Stripe's test mode.
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+    depends_on:
+      mongo:
+        condition: service_healthy
+
+  # Runs once: fills an empty marketplace, then exits.
+  demo:
+    image: node:24-alpine
+    command: ["node", "/demo/seed.mjs"]
+    volumes:
+      - ./demo:/demo:ro
+    depends_on:
+      gateway:
+        condition: service_healthy
+      payments:
+        condition: service_healthy
+      category-service:
+        condition: service_healthy
+      listing-service:
+        condition: service_healthy
+      order-service:
+        condition: service_healthy
+      subscription-service:
+        condition: service_healthy
+      review-service:
+        condition: service_healthy
+      complaint-service:
+        condition: service_healthy
+
+  web:
+    build: ./web
+    ports:
+      - "127.0.0.1:4400:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/ >/dev/null || exit 1"]
+      interval: 5s
+      retries: 10
+    depends_on:
+      demo:
+        condition: service_completed_successfully
+
+volumes:
+  mysql-data:
+  mongo-data:
