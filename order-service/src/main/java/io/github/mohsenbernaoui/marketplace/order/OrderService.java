@@ -16,14 +16,16 @@ class OrderService {
     private static final Logger log = LoggerFactory.getLogger(OrderService.class);
 
     private final OrderRepository orders;
+    private final MessageRepository messages;
     private final ListingClient listings;
     private final PaymentClient payments;
     private final TransactionTemplate transaction;
     private final Clock clock = Clock.systemUTC();
 
-    OrderService(OrderRepository orders, ListingClient listings, PaymentClient payments,
+    OrderService(OrderRepository orders, MessageRepository messages, ListingClient listings, PaymentClient payments,
             TransactionTemplate transaction) {
         this.orders = orders;
+        this.messages = messages;
         this.listings = listings;
         this.payments = payments;
         this.transaction = transaction;
@@ -46,12 +48,28 @@ class OrderService {
         return found.stream().map(order -> OrderView.of(order, user)).toList();
     }
 
-    /** Only the two parties and admins learn that an order exists. */
     OrderView find(Long id, CurrentUser viewer) {
-        Order order = orders.findById(id)
+        return OrderView.of(visible(id, viewer), viewer);
+    }
+
+    /** Admins read the thread to settle complaints. */
+    List<Message.View> messages(Long id, CurrentUser viewer) {
+        visible(id, viewer);
+        return messages.findByOrderIdOrderById(id).stream().map(message -> message.viewedBy(viewer)).toList();
+    }
+
+    Message.View say(Long id, CurrentUser sender, String body) {
+        if (visible(id, sender).partyOf(sender) == null) {
+            throw Problem.forbidden("Only the buyer and the seller can write here.");
+        }
+        return messages.save(new Message(id, sender, body, clock.instant())).viewedBy(sender);
+    }
+
+    /** Only the two parties and admins learn that an order exists. */
+    private Order visible(Long id, CurrentUser viewer) {
+        return orders.findById(id)
                 .filter(found -> found.partyOf(viewer) != null || viewer.admin())
                 .orElseThrow(() -> Problem.notFound("Order"));
-        return OrderView.of(order, viewer);
     }
 
     OrderView act(Long id, CurrentUser user, OrderAction action, String note) {

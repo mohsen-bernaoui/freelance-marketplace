@@ -1,6 +1,6 @@
 import { HttpClient, httpResource } from '@angular/common/http';
 import { DatePipe } from '@angular/common';
-import { Component, computed, inject, input, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, input, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButton } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -10,7 +10,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { RouterLink } from '@angular/router';
 import { Auth } from '../core/auth';
 import { lastValue } from '../core/last-value';
-import { Order, OrderAction, Review } from '../core/models';
+import { Message, Order, OrderAction, Review } from '../core/models';
 import { submitter } from '../core/submit';
 import { money, nextStep, ORDER_STATUS } from '../core/words';
 import { LoadError } from '../ui/load-error';
@@ -78,6 +78,10 @@ export class OrderPage {
       : undefined,
   );
 
+  protected readonly thread = httpResource<Message[]>(() => `/api/orders/${this.id()}/messages`);
+  protected readonly draft = new FormControl('', { nonNullable: true });
+  protected readonly say = submitter();
+
   protected readonly act = submitter();
   protected readonly pay = submitter();
   protected readonly rate = submitter();
@@ -99,6 +103,29 @@ export class OrderPage {
     subject: new FormControl('', { nonNullable: true, validators: Validators.required }),
     description: new FormControl('', { nonNullable: true, validators: Validators.required }),
   });
+
+  constructor() {
+    // The other side may be writing, so look again while the tab is on screen.
+    const timer = setInterval(() => {
+      if (!document.hidden) {
+        this.thread.reload();
+      }
+    }, 10_000);
+    inject(DestroyRef).onDestroy(() => clearInterval(timer));
+  }
+
+  protected async sendMessage(): Promise<void> {
+    if (!this.draft.value.trim()) {
+      this.draft.setErrors({ required: true });
+      this.draft.markAsTouched();
+      return;
+    }
+    const url = `/api/orders/${this.id()}/messages`;
+    if (await this.say.run(this.http.post(url, { body: this.draft.value }))) {
+      this.draft.reset();
+      this.thread.reload();
+    }
+  }
 
   protected choose(action: Exclude<OrderAction, 'PAY'>): void {
     const move = MOVES[action];

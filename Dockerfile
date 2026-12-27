@@ -2,7 +2,7 @@
 FROM eclipse-temurin:17-jdk-alpine AS build
 WORKDIR /src
 COPY . .
-RUN ./mvnw -B -q -ntp -DskipTests package
+RUN --mount=type=cache,target=/root/.m2 ./mvnw -B -q -ntp -DskipTests package
 
 FROM eclipse-temurin:17-jre-alpine
 ARG MODULE

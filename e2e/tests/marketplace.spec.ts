@@ -52,7 +52,18 @@ test('an order goes from listing to review, and a declined card changes nothing'
   await expectAccessible(buyer);
   const orderUrl = buyer.url();
 
+  await buyer.getByLabel('Message to Karim Haddad').fill('Can you check it by Friday?');
+  await buyer.getByRole('button', { name: 'Send message' }).click();
+  await expect(buyer.getByText('Can you check it by Friday?')).toBeVisible();
+
   await seller.goto(orderUrl);
+  await expect(seller.getByText('Can you check it by Friday?')).toBeVisible();
+  await seller.getByLabel('Message to Lina Moreau').fill('Yes, Thursday evening.');
+  await seller.getByRole('button', { name: 'Send message' }).click();
+  // The buyer's page picks the reply up without being reloaded.
+  await expect(buyer.getByText('Yes, Thursday evening.')).toBeVisible({ timeout: 20_000 });
+  await expectAccessible(seller);
+
   await seller.getByRole('button', { name: 'Accept order' }).click();
   await seller.getByRole('button', { name: 'Deliver work' }).click();
   await seller.getByLabel('What you are delivering, with any links').fill('Notes attached.');

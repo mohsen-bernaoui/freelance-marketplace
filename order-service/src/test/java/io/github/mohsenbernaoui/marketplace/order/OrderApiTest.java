@@ -19,6 +19,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 class OrderApiTest extends ServiceTest {
 
@@ -86,6 +87,31 @@ class OrderApiTest extends ServiceTest {
         act(id, "buyer", "accept", null).andExpect(status().isForbidden());
         mvc.perform(get("/orders/{id}", id).with(admin())).andExpect(status().isOk())
                 .andExpect(jsonPath("$.actions").isEmpty());
+    }
+
+    private ResultActions say(int id, RequestPostProcessor who, String body) throws Exception {
+        return mvc.perform(post("/orders/{id}/messages", id).with(who)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"body\":\"" + body + "\"}"));
+    }
+
+    @Test
+    void theTwoSidesCanTalkAndAnAdminCanOnlyRead() throws Exception {
+        int id = place();
+        say(id, as("buyer"), "Can you start on Monday?").andExpect(status().isCreated())
+                .andExpect(jsonPath("$.mine").value(true));
+        say(id, as("seller"), "  Yes, I can.  ").andExpect(status().isCreated());
+
+        mvc.perform(get("/orders/{id}/messages", id).with(as("seller")))
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].mine").value(false))
+                .andExpect(jsonPath("$[1].body").value("Yes, I can."))
+                .andExpect(jsonPath("$[1].senderId").doesNotExist());
+        mvc.perform(get("/orders/{id}/messages", id).with(admin())).andExpect(jsonPath("$.length()").value(2));
+        say(id, admin(), "Hello").andExpect(status().isForbidden());
+        say(id, as("stranger"), "Hello").andExpect(status().isNotFound());
+        mvc.perform(get("/orders/{id}/messages", id).with(as("stranger"))).andExpect(status().isNotFound());
+        say(id, as("buyer"), "   ").andExpect(status().isBadRequest());
+        say(id, as("buyer"), "x".repeat(1001)).andExpect(status().isBadRequest());
     }
 
     @Test

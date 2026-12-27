@@ -32,6 +32,9 @@ class OrderController {
     record Payment(@NotBlank @Size(max = 64) String paymentId) {
     }
 
+    record NewMessage(@NotBlank @Size(max = 1000) String body) {
+    }
+
     private final OrderService service;
 
     OrderController(OrderService service) {
@@ -59,6 +62,18 @@ class OrderController {
             @AuthenticationPrincipal Jwt jwt) {
         return service.act(id, CurrentUser.of(jwt), OrderAction.valueOf(action.toUpperCase(Locale.ROOT)),
                 note == null ? null : note.note());
+    }
+
+    @GetMapping("/orders/{id}/messages")
+    List<Message.View> messages(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt) {
+        return service.messages(id, CurrentUser.of(jwt));
+    }
+
+    @PostMapping("/orders/{id}/messages")
+    @ResponseStatus(HttpStatus.CREATED)
+    Message.View say(@PathVariable Long id, @Valid @RequestBody NewMessage message,
+            @AuthenticationPrincipal Jwt jwt) {
+        return service.say(id, CurrentUser.of(jwt), message.body());
     }
 
     @PostMapping("/internal/orders/{id}/paid")

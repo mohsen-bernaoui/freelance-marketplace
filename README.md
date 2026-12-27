@@ -10,7 +10,7 @@ and Keycloak sign-in.
 
 | | |
 | --- | --- |
-| ![An order with its history](docs/screenshots/order.png) | ![The seller's desk](docs/screenshots/selling.png) |
+| ![An order with its messages and history](docs/screenshots/order.png) | ![The seller's desk](docs/screenshots/selling.png) |
 | ![Orders and whose turn it is](docs/screenshots/orders.png) | ![A listing with its reviews](docs/screenshots/listing.png) |
 
 ## Run it
@@ -42,6 +42,8 @@ development mode over plain HTTP and is not meant to be put on the internet as i
 - Public search by text and category, sorted by date or price, with ratings on every result.
 - An order moves through payment, acceptance, delivery, changes and completion. Each side sees only
   the moves it can make, and a sentence saying whose turn it is.
+- A message thread on every order. New replies appear without reloading, and admins can read it when
+  they look into a complaint.
 - Test-card payments. A declined card can be retried; a paid order that is cancelled or declined is
   refunded.
 - Pro plans that lift the three-listing limit of the free plan and add a badge.
@@ -113,7 +115,8 @@ front end, demo data and tests.
 
 - One MySQL server holds all the service databases.
 - Listing results ask two other services for badges and ratings; there is no cache.
-- No file uploads, messaging between buyer and seller, or seller payouts.
+- No file uploads or seller payouts. Messages are fetched every ten seconds rather than pushed, and there are
+  no notifications for them.
 - A browser scan found no WCAG A or AA violations on the tested pages. It has not been checked with a
   screen reader.
 

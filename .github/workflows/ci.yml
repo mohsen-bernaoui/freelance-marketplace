@@ -82,3 +82,39 @@ jobs:
         with:
           name: playwright-traces
           path: e2e/test-results
+
+  publish:
+    name: Publish images
+    runs-on: ubuntu-latest
+    needs: [services, payments, web, e2e]
+    if: github.event_name == 'push' && github.ref_name == github.event.repository.default_branch
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+      - run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      # A buildx builder pushes its own layers; the runner's local images can make the registry refuse a push.
+      - run: docker buildx create --use
+      - run: |
+          prefix=ghcr.io/${GITHUB_REPOSITORY,,}
+          image=$prefix-discovery
+          docker buildx build --push --build-arg MODULE=discovery --label org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY -t $image:latest -t $image:$GITHUB_SHA .
+          image=$prefix-gateway
+          docker buildx build --push --build-arg MODULE=gateway --label org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY -t $image:latest -t $image:$GITHUB_SHA .
+          image=$prefix-category
+          docker buildx build --push --build-arg MODULE=category-service --label org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY -t $image:latest -t $image:$GITHUB_SHA .
+          image=$prefix-listing
+          docker buildx build --push --build-arg MODULE=listing-service --label org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY -t $image:latest -t $image:$GITHUB_SHA .
+          image=$prefix-order
+          docker buildx build --push --build-arg MODULE=order-service --label org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY -t $image:latest -t $image:$GITHUB_SHA .
+          image=$prefix-subscription
+          docker buildx build --push --build-arg MODULE=subscription-service --label org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY -t $image:latest -t $image:$GITHUB_SHA .
+          image=$prefix-review
+          docker buildx build --push --build-arg MODULE=review-service --label org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY -t $image:latest -t $image:$GITHUB_SHA .
+          image=$prefix-complaint
+          docker buildx build --push --build-arg MODULE=complaint-service --label org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY -t $image:latest -t $image:$GITHUB_SHA .
+          image=$prefix-payments
+          docker buildx build --push --label org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY -t $image:latest -t $image:$GITHUB_SHA payment-service
+          image=$prefix-web
+          docker buildx build --push --label org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY -t $image:latest -t $image:$GITHUB_SHA web

@@ -127,6 +127,14 @@ await pay('sami', waiting);
 const working = await order('sami', listings.ui, 'Design the flow for booking a table.');
 await pay('sami', working);
 await act('nadia', working, 'accept');
+for (const [from, body] of [
+  ['sami', 'Hi Nadia. Most of our guests book from their phones, so please start there.'],
+  ['nadia', 'Will do. Do you take bookings for groups larger than eight?'],
+  ['sami', 'Up to twelve. Above that they should call us.'],
+  ['nadia', 'Got it. You will have the first screens tomorrow.'],
+]) {
+  await call(from, 'POST', `/orders/${working.id}/messages`, { body });
+}
 
 const delivered = await order('sami', listings.dashboard, 'Monthly sales by product and city.');
 await pay('sami', delivered);

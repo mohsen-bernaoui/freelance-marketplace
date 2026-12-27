@@ -66,6 +66,47 @@
         <p class="prose">{{ order.brief }}</p>
       </section>
 
+      <section class="card" aria-labelledby="messages">
+        <h2 id="messages">Messages</h2>
+        @if (thread.hasValue() && thread.value().length) {
+          <ol class="thread" aria-live="polite">
+            @for (message of thread.value(); track message.id) {
+              <li [class.mine]="message.mine">
+                <span class="muted"
+                  >{{ message.mine ? 'You' : message.senderName }},
+                  {{ message.sentAt | date: 'MMM d, HH:mm' }}</span
+                >
+                <p class="prose">{{ message.body }}</p>
+              </li>
+            }
+          </ol>
+        } @else if (thread.hasValue()) {
+          <p class="muted">No messages yet.</p>
+        } @else if (thread.error()) {
+          <app-load-error
+            title="Could not load the messages"
+            [error]="thread.error()!"
+            (retry)="thread.reload()"
+          />
+        }
+        @if (order.buyerId === auth.id || order.sellerId === auth.id) {
+          <form (submit)="$event.preventDefault(); sendMessage()">
+            <mat-form-field class="field-full">
+              <mat-label
+                >Message to
+                {{ order.buyerId === auth.id ? order.sellerName : order.buyerName }}</mat-label
+              >
+              <textarea matInput rows="2" maxlength="1000" [formControl]="draft"></textarea>
+              <mat-error>Write something first.</mat-error>
+            </mat-form-field>
+            @if (say.problem()) {
+              <p class="problem-text" role="alert">{{ say.problem() }}</p>
+            }
+            <button matButton="outlined" type="submit" [disabled]="say.busy()">Send message</button>
+          </form>
+        }
+      </section>
+
       @if (order.status === 'COMPLETED') {
         <section class="card" aria-labelledby="review">
           <h2 id="review">Review</h2>

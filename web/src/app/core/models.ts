@@ -31,6 +31,14 @@ export type OrderStatus =
 export type OrderAction =
   'PAY' | 'ACCEPT' | 'DECLINE' | 'CANCEL' | 'DELIVER' | 'REVISE' | 'COMPLETE';
 
+export interface Message {
+  id: number;
+  senderName: string;
+  mine: boolean;
+  body: string;
+  sentAt: string;
+}
+
 export interface Order {
   id: number;
   listingId: number;
